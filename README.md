@@ -207,3 +207,19 @@ Remove-Item Env:TEST_DB
 The database test rolls back its insert. Without TEST_DB=1 the database test is skipped.
 
 Next up is login. Keep external monitoring disabled until SSRF defenses are tested.
+
+## Day 4 - Login API
+
+- [x] Login request validation using Zod
+- [x] Retrieve users using parameterized SQL
+- [x] Password verification using bcrypt
+- [x] Generic authentication error responses
+- [x] Login rate limiting
+- [x] Postman testing
+- [x] Automated login tests
+- [ ] JWT authentication
+- [ ] HTTP-only cookies
+
+### Endpoint
+
+POST /api/auth/login
