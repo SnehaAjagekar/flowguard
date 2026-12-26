@@ -182,6 +182,28 @@ Restart the relevant dev server after changing an environment file.
 - [x] /api/health/db responds with real database time
 - [x] Both dashboard cards are Operational
 - [x] Four tables verified in PostgreSQL
-- [ ] Initial Git commit made
+- [x] Initial Git commit made
 
-Day 3 next: strengthen the database/auth foundation, create registration and login services, add authorization and build protected React routes. Before allowing arbitrary monitor URLs in later phases, introduce outbound request/SSRF safeguards.
+## Day 3 registration
+
+- [x] Validate registration fields with Zod and hash passwords with bcrypt.
+- [x] Insert a user and handle duplicate emails with PostgreSQL.
+- [x] Test HTTP errors, rate limiting and real database registration.
+
+Send a JSON POST to http://localhost:5000/api/auth/register with name, email and password.
+Use a test password with at least 15 characters and at most 72 UTF-8 bytes.
+Expect 201 for a new account, 409 for a duplicate email and 400 for invalid input.
+The in-memory limiter allows 10 requests reaching this route per IP per 15 minutes.
+It resets on restart. Use shared storage before scaling to multiple servers.
+
+Run the full suite from server in PowerShell against a migrated development database.
+
+```powershell
+$env:TEST_DB = "1"
+npm.cmd test
+Remove-Item Env:TEST_DB
+```
+
+The database test rolls back its insert. Without TEST_DB=1 the database test is skipped.
+
+Next up is login. Keep external monitoring disabled until SSRF defenses are tested.
