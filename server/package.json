@@ -5,8 +5,9 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "db:migrate": "node scripts/run-sql.js 001_initial.sql",
+    "db:migrate": "node scripts/run-sql.js 001_initial.sql && node scripts/run-sql.js 003_refresh_tokens.sql",
     "db:seed": "node scripts/run-sql.js 002_seed.sql",
+    "db:refresh": "node scripts/run-sql.js 003_refresh_tokens.sql",
     "test": "node --test"
   },
   "dependencies": {

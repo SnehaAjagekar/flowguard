@@ -68,7 +68,7 @@ npm test
 npm run dev
 ```
 
-The seed is optional and creates an inactive demonstration monitor. It does not create usable credentials. Authentication will be implemented later; enforce non-null password hashes for real accounts before enabling login.
+The seed is optional and creates an inactive demonstration monitor. It does not create usable credentials. Login rejects accounts without a password hash.
 
 Expected server message:
 ```text
@@ -206,7 +206,7 @@ Remove-Item Env:TEST_DB
 
 The database test rolls back its insert. Without TEST_DB=1 the database test is skipped.
 
-Next up is login. Keep external monitoring disabled until SSRF defenses are tested.
+Keep external monitoring disabled until SSRF defenses are tested.
 
 ## Day 4 - Login API
 
@@ -217,9 +217,56 @@ Next up is login. Keep external monitoring disabled until SSRF defenses are test
 - [x] Login rate limiting
 - [x] Postman testing
 - [x] Automated login tests
-- [ ] JWT authentication
-- [ ] HTTP-only cookies
+- [x] JWT authentication
+- [x] HTTP-only cookies
 
 ### Endpoint
 
 POST /api/auth/login
+
+## Day 5 - JWT Authentication
+
+- [x] Install jsonwebtoken and cookie-parser
+- [x] Configure JWT environment variables
+- [x] Implement access token generation
+- [x] Implement JWT verification utility
+- [x] Configure HTTP-only cookies
+- [x] Configure credentialed CORS
+- [x] Verify authentication cookies using Postman
+- [x] Test JWT claims and expiration
+- [x] Test failed login cookie behavior
+
+### Authentication configuration
+
+- Access token lifetime: 15 minutes
+- Signing algorithm: HS256
+- Cookie name: accessToken
+- HTTP-only: Enabled
+- Secure cookies: Enabled in production
+- SameSite: Lax
+
+## Day 6 - Session management
+
+- [x] Protect the current user profile with JWT middleware.
+- [x] Store refresh token hashes and rotate tokens within a seven-day session.
+- [x] Revoke a session on token reuse or logout and preserve other devices.
+- [x] Test concurrent refreshes, protected routes and cookie clearing with PostgreSQL.
+- [ ] Extend CSRF protection to all state-changing routes.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| POST | /api/auth/register | Create an account |
+| POST | /api/auth/login | Start a session and set both HTTP-only cookies |
+| GET | /api/auth/me | Retrieve the signed-in user |
+| POST | /api/auth/refresh | Rotate the refresh token and issue an access token |
+| POST | /api/auth/logout | Revoke the current refresh session and clear both cookies |
+
+Send the X-FlowGuard-Request header with value 1 for refresh and logout.
+Coordinate refresh requests so only one runs per session at a time. Reusing a spent
+token revokes that session. A copied access JWT can remain valid until its
+15-minute expiry after logout.
+
+Run npm run db:refresh from server for existing Day 5 databases. Fresh installs
+include the session tables in npm run db:migrate. Use the Day 3 TEST_DB command
+against a development database for the full suite. Session tests commit temporary
+records and remove the generated account and sessions during cleanup.

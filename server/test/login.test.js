@@ -43,6 +43,7 @@ test("Login succeeds with correct credentials", async t => {
     const hash = await bcrypt.hash(password, 4);
 
     const pool = {
+    // Simulate finding a registered user
         query: async (sql, values) => {
             assert.equal(values[0], "test@example.com");
 
@@ -55,7 +56,36 @@ test("Login succeeds with correct credentials", async t => {
                     created_at: "2026-01-01T00:00:00Z"
                 }]
             };
-        }
+        },
+
+        // Simulate a database transaction
+        connect: async () => ({
+            query: async (sql) => {
+                if (sql.includes("INSERT INTO auth_sessions")) {
+                    return {
+                        rows: [{
+                            expires_at: new Date(
+                                Date.now() + 7 * 24 * 60 * 60 * 1000
+                            )
+                        }]
+                    };
+                }
+
+                if (
+                    sql.includes("INSERT INTO refresh_tokens") ||
+                    ["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)
+                ) {
+                    return {
+                        rows: [],
+                        rowCount: 1
+                    };
+                }
+
+                throw new Error("Unexpected SQL query in test");
+            },
+
+            release: () => {}
+        })
     };
 
     const login = await startServer(t, pool);
@@ -73,7 +103,14 @@ test("Login succeeds with correct credentials", async t => {
     assert.equal(data.user.password_hash, undefined);
 
     // Check whether the server sends a cookie
-    const cookie = response.headers.get("set-cookie");
+    const cookies = response.headers.getSetCookie();
+    const cookie = cookies.find(value => value.startsWith("accessToken="));
+    const refresh = cookies.find(value => value.startsWith("refreshToken="));
+    assert.ok(refresh);
+    assert.match(refresh, /^refreshToken=[a-f0-9]{128};/);
+    assert.match(refresh, /; HttpOnly/i);
+    assert.match(refresh, /; SameSite=Lax/i);
+    assert.match(refresh, /; Path=\/api\/auth;/i);
 
     assert.ok(cookie);
 

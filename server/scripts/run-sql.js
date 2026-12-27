@@ -4,7 +4,13 @@ const pool = require("../src/config/db");
 
 async function main() {
     const filename = process.argv[2];
-    if (!["001_initial.sql", "002_seed.sql"].includes(filename)) {
+        const allowedFiles = [
+            "001_initial.sql",
+            "002_seed.sql",
+            "003_refresh_tokens.sql"
+        ];
+
+    if (!allowedFiles.includes(filename)) {
         throw new Error("Unknown SQL script");
     }
 
