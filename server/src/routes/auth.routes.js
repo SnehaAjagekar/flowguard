@@ -2,6 +2,7 @@ const express = require("express");
 const bcrypt = require("bcrypt");
 const { z } = require("zod");
 const { rateLimit } = require("express-rate-limit");
+const { generateAccessToken } = require("../utils/token");
 // Used for password comparison when an account is missing
 const dummyHash = bcrypt.hashSync(
     "dummy-password-for-login-checks",
@@ -119,7 +120,19 @@ router.post("/login", loginLimiter, async (req, res, next) => {
             });
         }
 
-        // Step 7: Return safe user details
+        // Step 7: Generate JWT access token
+        const accessToken = generateAccessToken(user.id);
+
+        // Step 8: Store token in an HTTP-only cookie
+        res.cookie("accessToken", accessToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 15 * 60 * 1000,
+            path: "/"
+        });
+
+        // Step 9: Return safe user details
         return res.status(200).json({
             message: "Login successful",
             user: {

@@ -1,3 +1,10 @@
+const { randomBytes } = require("node:crypto");
+
+// Temporary JWT configuration for testing
+process.env.JWT_ACCESS_SECRET = randomBytes(64).toString("hex");
+process.env.JWT_ACCESS_EXPIRES_IN = "15m";
+
+const { verifyAccessToken } = require("../src/utils/token");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { once } = require("node:events");
@@ -64,6 +71,34 @@ test("Login succeeds with correct credentials", async t => {
     assert.equal(data.message, "Login successful");
     assert.equal(data.user.email, "test@example.com");
     assert.equal(data.user.password_hash, undefined);
+
+    // Check whether the server sends a cookie
+    const cookie = response.headers.get("set-cookie");
+
+    assert.ok(cookie);
+
+    // Check cookie configuration
+    assert.match(cookie, /^accessToken=/);
+    assert.match(cookie, /; HttpOnly/i);
+    assert.match(cookie, /; SameSite=Lax/i);
+    assert.match(cookie, /; Max-Age=900\b/i);
+
+    // Extract JWT from the cookie
+    const token = cookie
+        .split(";")[0]
+        .slice("accessToken=".length);
+
+    // Verify the JWT
+    const claims = verifyAccessToken(token);
+
+    // Check user identity
+    assert.equal(claims.sub, data.user.id);
+
+    // Check token validity duration
+    assert.equal(claims.exp - claims.iat, 900);
+
+    // Ensure token is absent from JSON response
+    assert.ok(!JSON.stringify(data).includes(token));
 });
 
 // Test 2: Incorrect password
@@ -87,6 +122,7 @@ test("Login rejects incorrect password", async t => {
     });
 
     assert.equal(response.status, 401);
+    assert.equal(response.headers.get("set-cookie"), null);
 
     assert.deepEqual(await response.json(), {
         error: "Invalid email or password."
@@ -109,6 +145,7 @@ test("Login rejects an unregistered email", async t => {
     });
 
     assert.equal(response.status, 401);
+    assert.equal(response.headers.get("set-cookie"), null);
 
     assert.deepEqual(await response.json(), {
         error: "Invalid email or password."
